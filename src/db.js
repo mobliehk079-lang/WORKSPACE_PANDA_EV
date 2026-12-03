@@ -164,6 +164,26 @@ CREATE TABLE IF NOT EXISTS charger_logs (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_charger_logs ON charger_logs(charger_id, id);
+-- Planning boards (whiteboards): shapes, sticky notes, text and drawings. dept_id NULL = whole company
+CREATE TABLE IF NOT EXISTS boards (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  dept_id INTEGER REFERENCES departments(id) ON DELETE CASCADE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+-- One row per item; data is the item as JSON (kind, position, colours, text, points). id is chosen by the browser
+CREATE TABLE IF NOT EXISTS board_items (
+  board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  z REAL NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (board_id, id)
+);
 `;
 
 // ---------- Departments (code is the stable key; new ones are added to existing databases on start) ----------
@@ -221,7 +241,7 @@ export function openDb(file = DB_FILE) {
     // โครงสร้างเปลี่ยน — ล้างข้อมูลเดโมเก่าแล้วสร้างใหม่
     console.log('Database schema changed: recreating demo data');
     db.exec('PRAGMA foreign_keys = OFF');
-    for (const t of ['charger_logs', 'chargers', 'stations', 'notifications', 'task_members', 'meeting_attendees', 'meetings', 'comments', 'files', 'tasks', 'password_requests', 'sessions', 'users', 'departments']) db.exec(`DROP TABLE IF EXISTS ${t}`);
+    for (const t of ['board_items', 'boards', 'charger_logs', 'chargers', 'stations', 'notifications', 'task_members', 'meeting_attendees', 'meetings', 'comments', 'files', 'tasks', 'password_requests', 'sessions', 'users', 'departments']) db.exec(`DROP TABLE IF EXISTS ${t}`);
     db.exec('PRAGMA foreign_keys = ON');
     for (const f of fs.readdirSync(UPLOAD_DIR)) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
   }

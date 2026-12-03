@@ -269,3 +269,19 @@ body.modal-open { overflow: hidden; }
   .sidebar:not(:hover):not(:has(:focus-visible)):not(:has(.menu)) .me-card { background: transparent; border-color: transparent; }
   .menu.up { left: 0; right: auto; width: calc(var(--sidebar-open) - 24px); }
 }
+
+/* Planning boards on phones / iPad portrait: tools along the bottom */
+@media (max-width: 920px) {
+  .bd-wrap { height: calc(100dvh - 96px - env(safe-area-inset-bottom)); border-radius: 16px; }
+  .bd-tools { top: auto; bottom: 10px; left: 50%; transform: translateX(-50%); flex-direction: row; max-width: calc(100% - 20px); max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .bd-sep { width: 1px; height: auto; margin: 6px 3px; }
+  .bd-hint { display: none; }
+  .bd-title { max-width: 34vw; }
+  .bd-saved { display: none; }
+  .bd-top { gap: 4px; padding: 6px; }
+  .bd-top .btn-icon { width: 36px; height: 36px; padding: 8px; }
+}
+@media (max-width: 520px) {
+  .bd-zoom .btn-icon { display: none; }
+  .bd-viewers { display: none; }
+}

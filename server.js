@@ -1192,6 +1192,161 @@ route('POST', '/api/chargers/:id/task', async ({ req, user, params }) => {
 });
 
 // ======================================================================
+// Planning boards (whiteboards) — shapes, sticky notes, text and drawings, edited together live.
+// A board is for the whole company (dept_id NULL) or for one department. Everyone who can see it can edit it;
+// the creator, managers and the department's supervisor can delete it.
+// Changes are sent as small "ops" (put an item / delete an item) and pushed to everyone viewing that board.
+// ======================================================================
+const BOARD_KINDS = ['rect', 'ellipse', 'triangle', 'diamond', 'note', 'text', 'line', 'arrow', 'pen'];
+const BOARD_MAX_ITEMS = 5000;
+const ITEM_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const COLOR_RE = /^(#[0-9a-fA-F]{6}|ink|none)$/;
+const boardViewers = new Map(); // board id → Map(user id → last seen ms)
+const VIEWER_TTL = 45_000;
+
+const canSeeBoard = (user, b) => b.dept_id === null || canSeeDept(user, b.dept_id);
+const canDeleteBoard = (user, b) => b.created_by === user.id || isAdmin(user) || (b.dept_id !== null && canManageDept(user, b.dept_id));
+function getBoard(user, id) {
+  const b = db.prepare('SELECT b.*, d.code dept_code FROM boards b LEFT JOIN departments d ON d.id=b.dept_id WHERE b.id=?').get(Number(id));
+  if (!b) throw new HttpError(404, 'Board not found');
+  if (!canSeeBoard(user, b)) deny('You do not have access to this board');
+  return b;
+}
+const boardOut = (user, b) => ({ ...b, can_delete: canDeleteBoard(user, b) });
+
+function viewersOf(boardId, touchUid = null) {
+  let m = boardViewers.get(boardId);
+  if (touchUid) { if (!m) boardViewers.set(boardId, (m = new Map())); m.set(touchUid, Date.now()); }
+  if (!m) return [];
+  const now = Date.now();
+  for (const [uid, seen] of m) if (now - seen > VIEWER_TTL) m.delete(uid);
+  if (!m.size) { boardViewers.delete(boardId); return []; }
+  return [...m.keys()];
+}
+const viewerPeople = (ids) => ids.length
+  ? db.prepare(`SELECT id,name,avatar FROM users WHERE id IN (${inList(ids)})`).all(...ids) : [];
+function pushBoard(boardId, data, exceptUid = null) {
+  for (const uid of viewersOf(boardId)) if (uid !== exceptUid) push(uid, 'board', { board: boardId, ...data });
+}
+function viewersChanged(boardId) {
+  const people = viewerPeople(viewersOf(boardId));
+  pushBoard(boardId, { viewers: people });
+  return people;
+}
+
+const fnum = (v, lim = 1e6) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.max(-lim, Math.min(lim, v)) * 100) / 100 : 0);
+/** Keep only known fields with sane values, so a board can never hold anything the page cannot draw */
+function cleanItem(it) {
+  if (!it || typeof it !== 'object' || !ITEM_ID_RE.test(String(it.id || ''))) throw bad('Invalid request data');
+  if (!BOARD_KINDS.includes(it.kind)) throw bad('Invalid request data');
+  const out = {
+    id: String(it.id), kind: it.kind,
+    x: fnum(it.x), y: fnum(it.y), w: Math.abs(fnum(it.w, 1e5)), h: Math.abs(fnum(it.h, 1e5)),
+    stroke: COLOR_RE.test(it.stroke) ? it.stroke : 'ink',
+    fill: COLOR_RE.test(it.fill) ? it.fill : 'none',
+    sw: Math.max(1, Math.min(24, fnum(it.sw) || 3)),
+    fs: Math.max(10, Math.min(160, fnum(it.fs) || 20)),
+    text: typeof it.text === 'string' ? it.text.slice(0, 5000) : '',
+    z: fnum(it.z, 1e9),
+  };
+  if (['line', 'arrow', 'pen'].includes(it.kind)) {
+    const max = it.kind === 'pen' ? 6000 : 4;
+    if (!Array.isArray(it.pts) || it.pts.length < 4 || it.pts.length > max || it.pts.length % 2) throw bad('Invalid request data');
+    out.pts = it.pts.map((n) => fnum(n));
+  }
+  if (it.bold === true) out.bold = true;
+  return out;
+}
+
+route('GET', '/api/boards', ({ user }) => {
+  const boards = db.prepare(`SELECT b.*, d.code dept_code, cu.name creator_name, uu.name updated_by_name,
+      (SELECT COUNT(*) FROM board_items i WHERE i.board_id=b.id) items
+    FROM boards b LEFT JOIN departments d ON d.id=b.dept_id LEFT JOIN users cu ON cu.id=b.created_by LEFT JOIN users uu ON uu.id=b.updated_by
+    ORDER BY b.updated_at DESC`).all().filter((b) => canSeeBoard(user, b));
+  // A small preview (first 300 items) for the cards on the list page
+  const prev = db.prepare('SELECT data FROM board_items WHERE board_id=? ORDER BY z LIMIT 300');
+  return boards.map((b) => ({ ...boardOut(user, b), preview: prev.all(b.id).map((r) => JSON.parse(r.data)), viewers: viewerPeople(viewersOf(b.id)) }));
+});
+
+route('POST', '/api/boards', async ({ req, user }) => {
+  const b = await readJson(req);
+  const title = str(b.title, 120);
+  if (!title) throw bad('Please enter a board name');
+  let deptId = null;
+  if (b.dept && b.dept !== 'all') {
+    const d = deptByCode(String(b.dept));
+    if (!d) throw new HttpError(404, 'Department not found');
+    if (!canSeeDept(user, d.id)) deny('You do not have access to this department');
+    deptId = d.id;
+  }
+  const now = localIso();
+  const id = Number(db.prepare('INSERT INTO boards (title,dept_id,created_by,created_at,updated_at,updated_by) VALUES (?,?,?,?,?,?)')
+    .run(title, deptId, user.id, now, now, user.id).lastInsertRowid);
+  return boardOut(user, getBoard(user, id));
+});
+
+route('PATCH', '/api/boards/:id', async ({ req, user, params }) => {
+  const b = getBoard(user, params.id);
+  const title = str((await readJson(req)).title, 120);
+  if (!title) throw bad('Please enter a board name');
+  db.prepare('UPDATE boards SET title=?, updated_at=?, updated_by=? WHERE id=?').run(title, localIso(), user.id, b.id);
+  pushBoard(b.id, { title }, user.id);
+  return boardOut(user, getBoard(user, b.id));
+});
+
+route('DELETE', '/api/boards/:id', ({ user, params }) => {
+  const b = getBoard(user, params.id);
+  if (!canDeleteBoard(user, b)) deny('Only the person who made this board or a supervisor can delete it');
+  db.prepare('DELETE FROM boards WHERE id=?').run(b.id);
+  pushBoard(b.id, { deleted: true }, user.id);
+  boardViewers.delete(b.id);
+  return { ok: true };
+});
+
+route('GET', '/api/boards/:id', ({ user, params }) => {
+  const b = getBoard(user, params.id);
+  const items = db.prepare('SELECT data FROM board_items WHERE board_id=? ORDER BY z').all(b.id).map((r) => JSON.parse(r.data));
+  const isNew = !viewersOf(b.id).includes(user.id);
+  viewersOf(b.id, user.id);
+  const viewers = isNew ? viewersChanged(b.id) : viewerPeople(viewersOf(b.id));
+  return { board: boardOut(user, b), items, viewers };
+});
+
+/** Heartbeat while the board is open (every ~15 s); leave=true when the page closes */
+route('POST', '/api/boards/:id/here', async ({ req, user, params }) => {
+  const b = getBoard(user, params.id);
+  const { leave } = await readJson(req);
+  if (leave) { boardViewers.get(b.id)?.delete(user.id); viewersChanged(b.id); return { ok: true }; }
+  const isNew = !viewersOf(b.id).includes(user.id);
+  viewersOf(b.id, user.id);
+  return { viewers: isNew ? viewersChanged(b.id) : viewerPeople(viewersOf(b.id)) };
+});
+
+route('POST', '/api/boards/:id/ops', async ({ req, user, params }) => {
+  const b = getBoard(user, params.id);
+  const body = await readJson(req, 4_000_000);
+  if (!Array.isArray(body.ops) || !body.ops.length || body.ops.length > 2000) throw bad('Invalid request data');
+  const ops = body.ops.map((o) => {
+    if (o?.op === 'put') return { op: 'put', item: cleanItem(o.item) };
+    if (o?.op === 'del' && ITEM_ID_RE.test(String(o.id || ''))) return { op: 'del', id: String(o.id) };
+    throw bad('Invalid request data');
+  });
+  const now = localIso();
+  tx(db, () => {
+    const put = db.prepare(`INSERT INTO board_items (board_id,id,z,data,updated_by,updated_at) VALUES (?,?,?,?,?,?)
+      ON CONFLICT(board_id,id) DO UPDATE SET z=excluded.z, data=excluded.data, updated_by=excluded.updated_by, updated_at=excluded.updated_at`);
+    const del = db.prepare('DELETE FROM board_items WHERE board_id=? AND id=?');
+    for (const o of ops) if (o.op === 'put') put.run(b.id, o.item.id, o.item.z, JSON.stringify(o.item), user.id, now); else del.run(b.id, o.id);
+    if (db.prepare('SELECT COUNT(*) c FROM board_items WHERE board_id=?').get(b.id).c > BOARD_MAX_ITEMS) throw bad('This board is full ({n} items). Please start a new board', { n: BOARD_MAX_ITEMS });
+    db.prepare('UPDATE boards SET updated_at=?, updated_by=? WHERE id=?').run(now, user.id, b.id);
+  });
+  viewersOf(b.id, user.id);
+  // Sent to the author too: their other tabs need it; the tab that made the change skips it by cid
+  pushBoard(b.id, { ops, by: user.id, cid: String(body.cid || '').slice(0, 40) });
+  return { ok: true };
+});
+
+// ======================================================================
 // Minigame (party card game) — hidden behind a passcode; set MINIGAME_CODE to change it
 // ======================================================================
 const MINIGAME_CODE = String(process.env.MINIGAME_CODE || '00000000');

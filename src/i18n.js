@@ -106,6 +106,11 @@ const LO = {
   'The first play must include your lowest card': 'ການລົງໄພ່ຄັ້ງທຳອິດຕ້ອງມີໄພ່ໃບນ້ອຍສຸດຂອງທ່ານ',
   'That does not beat the cards on the table': 'ໄພ່ນີ້ບໍ່ໃຫຍ່ກວ່າໄພ່ເທິງໂຕະ',
   'You lead this pile — play any cards': 'ທ່ານເປັນຄົນເລີ່ມກອງນີ້ — ລົງໄພ່ຫຍັງກໍໄດ້',
+  'Board not found': 'ບໍ່ພົບກະດານ ອາດຈະຖືກລຶບໄປແລ້ວ',
+  'You do not have access to this board': 'ທ່ານບໍ່ມີສິດເຂົ້າເຖິງກະດານນີ້',
+  'Please enter a board name': 'ກະລຸນາປ້ອນຊື່ກະດານ',
+  'Only the person who made this board or a supervisor can delete it': 'ສະເພາະຜູ້ສ້າງກະດານ ຫຼື ຫົວໜ້າ ທີ່ລຶບກະດານນີ້ໄດ້',
+  'This board is full ({n} items). Please start a new board': 'ກະດານນີ້ເຕັມແລ້ວ ({n} ລາຍການ) ກະລຸນາສ້າງກະດານໃໝ່',
 };
 
 export function translate(lang, key, vars = {}) {

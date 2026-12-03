@@ -15,6 +15,7 @@ import { openTask } from './views/taskModal.js';
 import { renderReview, setBadge as setReviewBadge } from './views/review.js';
 import { renderReport } from './views/report.js';
 import { renderMonitor } from './views/monitor.js';
+import { renderBoards } from './views/board.js';
 import { renderGame } from './views/game.js';
 import { uiClick, isClickOn, setClickOn } from './sound.js';
 
@@ -151,6 +152,7 @@ function navHtml() {
       ${link('#/calendar', 'calendar', t('Calendar'))}
       ${link('#/meetings', 'meeting', t('Meetings'), '<span class="count" id="meet-count" hidden></span>')}
       ${link('#/report', 'present', t('Weekly report'))}
+      ${link('#/boards', 'board', t('Planning boards'))}
       ${p.approveDone ? link('#/review', 'checkCircle', t('Review work'), '<span class="count" id="review-count" hidden></span>') : ''}
     </nav>
     <div class="nav-label">${p.seeAllDepts ? t('Department workspaces') : t('My department')}</div>
@@ -215,6 +217,7 @@ function startLive() {
   if (!window.EventSource) return;
   liveSrc = new EventSource('/api/live');
   liveSrc.addEventListener('cards', (e) => { let d = null; try { d = JSON.parse(e.data); } catch { return; } window.dispatchEvent(new CustomEvent('tw:cards', { detail: d })); });
+  liveSrc.addEventListener('board', (e) => { let d = null; try { d = JSON.parse(e.data); } catch { return; } window.dispatchEvent(new CustomEvent('tw:board', { detail: d })); });
   liveSrc.addEventListener('invite', (e) => {
     let d; try { d = JSON.parse(e.data); } catch { return; }
     window.dispatchEvent(new CustomEvent('tw:cards-invite', { detail: d }));
@@ -473,6 +476,7 @@ const ROUTES = [
   [/^#\/review$/, renderReview],
   [/^#\/report$/, renderReport],
   [/^#\/monitor$/, renderMonitor],
+  [/^#\/boards(?:\/(\d+))?$/, renderBoards],
   [/^#\/users$/, renderUsers],
   [/^#\/game(?:\/(kaeng|tienlen|jump))?$/, renderGame],
 ];

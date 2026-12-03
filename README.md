@@ -82,6 +82,19 @@ Menu **Monitor** (under ທີມ ແລະ ຜົນງານ): every Panda EV 
 - The page refreshes itself every 30 seconds.
 - The first start after this update adds the 6 current stations. Chargers that were not working start as *Offline* — set their real status in Monitor.
 
+## Planning boards (whiteboard)
+
+Menu **ກະດານວາງແຜນ / Planning boards**: big shared boards to plan work together.
+
+- **New board** → name, who can see it (**whole company** or one department) and a starting layout: blank, *To do / Doing / Done*, *Weekly plan (Mon–Fri)* or *Brainstorm*.
+- Tools (left; along the bottom on phones): select, move the board, **rectangle**, **circle**, **triangle**, diamond, **sticky note**, **text**, **pen** (free drawing/handwriting), line, arrow, eraser. Keyboard: V H R O G D N T P L A E.
+- Double-click a shape (or press Enter, or ✎ in the top panel) to **write inside it**; double-click empty space to write text anywhere.
+- The top panel changes colour, fill, line width, text size/bold, and duplicates, brings to front/back or deletes the selection.
+- Drag on empty space to select several items; Shift+drag draws squares/circles and straight 45° lines. Ctrl+Z / Ctrl+Y undo/redo, Ctrl+C / Ctrl+V, Ctrl+D duplicate, Delete, arrow keys to nudge.
+- Zoom with the mouse wheel / pinch, pan with the hand tool, Space+drag or two fingers; the % button fits everything on screen. Full screen for meetings.
+- **Live**: everyone who has the board open sees changes straight away (over the app's live stream) and their avatars show at the top. Everything is saved automatically.
+- Everyone who can see a board can edit it; the creator, managers and the department supervisor can delete it.
+
 ## Minigame: Panda Jump (3D)
 
 Menu **Minigame** (passcode) → **ແພນດ້າກະໂດດ / Panda Jump**: a 3D platformer with the Panda EV characters — floating islands, ~265 m long, 7 checkpoints, 70 lightning bolts, ending at the PANDA EV charging station.
@@ -117,6 +130,7 @@ src/seed.js          demo data (Lao)
 public/js/i18n.js    language switch, Lao dates
 public/js/lang-lo.js Lao UI dictionary
 public/js/views/report.js  weekly report, Present slides, CSV export
+public/js/views/board.js   planning boards (whiteboard editor, live)
 public/js/jump/      Panda Jump: engine.js (game, physics, multiplayer), level.js (course), rig.js (panda animation)
 src/jump/rooms.js    Panda Jump rooms, races, pushes (memory only)
 src/ws.js            minimal WebSocket server (no dependencies)
