@@ -48,7 +48,7 @@ function axes(g, { m, iw, ih }, max, labels, xAt) {
 export function barChart(el, { labels, series, stacked = true, height = 240, unit = '' }) {
   const f = frame(el, height);
   const { W, H, m, iw, ih } = f;
-  const totals = labels.map((_, i) => stacked ? series.reduce((s, x) => s + x.values[i], 0) : Math.max(...series.map((x) => x.values[i])));
+  const totals = labels.map((_, i) => Math.round((stacked ? series.reduce((s, x) => s + x.values[i], 0) : Math.max(...series.map((x) => x.values[i]))) * 100) / 100); // round: 28.6+38.7… = 309.70000000000005
   const max = niceMax(Math.max(1, ...totals));
   const band = iw / labels.length;
   const groupW = Math.min(band * 0.62, stacked ? 42 : 22 * series.length);
