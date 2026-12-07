@@ -35,6 +35,7 @@ Log in, change the password (profile menu → Change password), delete that file
 2. **Variables** (service → Variables):
    - `SUPERADMIN_PASSWORD` — password for the first super admin (only used when the database is empty)
    - `SUPERADMIN_EMAIL` — optional, default `superadmin@panda-ev.com`
+   - `REPORT_INGEST_TOKEN` — secret (≥32 characters) the weekly GKE report job sends to `POST /api/biz-report/ingest` to fill the **REPORT** menu. Same value as K8s secret `panda-weekly-report-secrets`. Without it the ingest endpoint refuses everything.
 3. **Networking → Generate Domain** to get a public `https://…up.railway.app` URL.
 4. Optional: *Settings → Healthcheck path* = `/health`.
 

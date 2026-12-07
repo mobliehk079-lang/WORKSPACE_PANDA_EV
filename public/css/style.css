@@ -1400,3 +1400,17 @@ body.pj-open { overflow: hidden; }
 .seg-mini button.on { background: var(--accent-grad); color: #fff; }
 .bd-row.acts button.danger { color: var(--bad); }
 .bd-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 2; font-size: .78rem; padding: 3px 12px; border-radius: 999px; background: var(--glass-strong); pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+
+/* ---------- REPORT (business report) ---------- */
+.br-take { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; line-height: 1.7; }
+.br-take > svg { flex: none; width: 22px; height: 22px; color: var(--accent); margin-top: 3px; }
+.br-chg { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.br-chg.up { color: var(--ok); } .br-chg.down { color: var(--bad); }
+.br-legend { margin-top: 8px; justify-content: center; }
+.br-upd { font-size: .8rem; }
+.br-note { font-size: .8rem; margin: -4px 0 10px; }
+.br-table td, .br-table th { white-space: nowrap; }
+.br-table .br-issue { white-space: normal; min-width: 220px; font-size: .8rem; color: var(--text-2); }
+.br-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 8px; vertical-align: 0; }
+.br-bar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: var(--hairline); margin-left: 8px; vertical-align: middle; overflow: hidden; }
+.br-bar i { display: block; height: 100%; border-radius: 3px; }

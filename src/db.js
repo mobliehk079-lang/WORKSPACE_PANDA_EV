@@ -184,6 +184,12 @@ CREATE TABLE IF NOT EXISTS board_items (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (board_id, id)
 );
+-- REPORT: weekly business report pushed by the GKE job (revenue, customers, chargers to fix). One row per week (Sat→Fri)
+CREATE TABLE IF NOT EXISTS biz_reports (
+  week_start TEXT PRIMARY KEY,
+  payload TEXT NOT NULL,
+  received_at TEXT NOT NULL
+);
 `;
 
 // ---------- Departments (code is the stable key; new ones are added to existing databases on start) ----------

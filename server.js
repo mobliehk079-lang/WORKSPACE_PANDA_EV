@@ -1496,6 +1496,37 @@ route('POST', '/api/jump/invite', async ({ req, user }) => {
   return jumpState(user);
 });
 
+// ======================================================================
+// REPORT (weekly business report). The GKE job "panda-weekly-report" POSTs it every Saturday 05:00
+// with Authorization: Bearer $REPORT_INGEST_TOKEN. Every logged-in user can read it.
+// ======================================================================
+const REPORT_TOKEN = String(process.env.REPORT_INGEST_TOKEN || '');
+function checkIngestToken(req) {
+  const got = Buffer.from(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  const want = Buffer.from(REPORT_TOKEN);
+  if (REPORT_TOKEN.length < 32 || got.length !== want.length || !crypto.timingSafeEqual(got, want)) throw new HttpError(401, 'Please log in');
+}
+route('POST', '/api/biz-report/ingest', async ({ req }) => {
+  const th = throttle(req, 'biz-ingest', 30);
+  try { checkIngestToken(req); } catch (e) { th.fail(); throw e; }
+  th.ok();
+  const body = await readJson(req, 5_000_000);
+  const week = str(body.week_start, 10);
+  const tabs = body.tabs;
+  if (!isYmd(week) || !tabs || typeof tabs !== 'object' || !Array.isArray(tabs.weekly_station) || !Array.isArray(tabs.chargers)) throw bad('Invalid request data');
+  const payload = JSON.stringify({ week_start: week, week_end_exclusive: str(body.week_end_exclusive, 10), generated_at: str(body.generated_at, 40), ocpp_status: str(body.ocpp_status, 200), tabs });
+  db.prepare(`INSERT INTO biz_reports (week_start,payload,received_at) VALUES (?,?,?)
+    ON CONFLICT(week_start) DO UPDATE SET payload=excluded.payload, received_at=excluded.received_at`).run(week, payload, localIso());
+  return { ok: true, week_start: week, bytes: payload.length };
+}, { public: true });
+route('GET', '/api/biz-report', ({ query }) => {
+  const weeks = db.prepare('SELECT week_start, received_at FROM biz_reports ORDER BY week_start DESC LIMIT 104').all();
+  const want = query.get('week');
+  const row = want && isYmd(want) ? db.prepare('SELECT * FROM biz_reports WHERE week_start=?').get(want)
+    : db.prepare('SELECT * FROM biz_reports ORDER BY week_start DESC LIMIT 1').get();
+  return { weeks, report: row ? { ...JSON.parse(row.payload), received_at: row.received_at } : null };
+});
+
 /** Same-origin check for the WebSocket handshake (browsers always send Origin there) */
 function sameOrigin(req) {
   let o = ''; try { o = new URL(req.headers.origin).host; } catch { return false; }
