@@ -1,6 +1,22 @@
 // ພາສາລາວ — English key → Lao text
 export const LO = {
   // REPORT (business report)
+  "Revenue, customers and energy per month": "ລາຍຮັບ, ລູກຄ້າ ແລະ ພະລັງງານ ລາຍເດືອນ",
+  "No monthly data yet. It arrives with the next daily update at 05:00.": "ຍັງບໍ່ມີຂໍ້ມູນລາຍເດືອນ. ຈະມາພ້ອມການອັບເດດປະຈຳວັນເວລາ 05:00.",
+  "vs same days last month": "ທຽບກັບວັນດຽວກັນຂອງເດືອນກ່ອນ",
+  "vs last month": "ທຽບກັບເດືອນກ່ອນ",
+  "Same days last month": "ວັນດຽວກັນເດືອນກ່ອນ",
+  "Last month": "ເດືອນກ່ອນ",
+  "month to date": "ຮອດປັດຈຸບັນ",
+  "Month to date ({d} of {n} days): revenue {a} million LAK ({b} vs same days last month), {c} customers, {e} new customers. Top station: {f}. About {g} million a day → about {h} million for the month.": "ເດືອນນີ້ຮອດປັດຈຸບັນ ({d} ຈາກ {n} ວັນ): ລາຍຮັບ {a} ລ້ານກີບ ({b} ທຽບກັບວັນດຽວກັນຂອງເດືອນກ່ອນ), ລູກຄ້າ {c} ຄົນ, ລູກຄ້າໃໝ່ {e} ຄົນ. ອັນດັບ 1: {f}. ສະເລ່ຍ {g} ລ້ານ/ວັນ → ຄາດວ່າທັງເດືອນປະມານ {h} ລ້ານ.",
+  "Month {m}: revenue {a} million LAK ({b} vs last month), {c} customers ({d}), {e} new customers. Top station: {f}. About {g} million a day.": "ເດືອນ {m}: ລາຍຮັບ {a} ລ້ານກີບ ({b} ທຽບກັບເດືອນກ່ອນ), ລູກຄ້າ {c} ຄົນ ({d}), ລູກຄ້າໃໝ່ {e} ຄົນ. ອັນດັບ 1: {f}. ສະເລ່ຍ {g} ລ້ານ/ວັນ.",
+  "Monthly revenue by station": "ລາຍຮັບລາຍເດືອນ ແຍກສະຖານີ",
+  "Last 13 months · million LAK": "13 ເດືອນຍ້ອນຫຼັງ · ລ້ານກີບ",
+  "Charging sessions per month": "ການສາກລາຍເດືອນ",
+  "Energy by station": "ພະລັງງານ ແຍກສະຖານີ",
+  "This month is not finished: revenue, kWh and sessions are compared with days 1–{d} of last month.": "ເດືອນນີ້ຍັງບໍ່ຈົບ: ລາຍຮັບ, kWh ແລະ ການສາກ ທຽບກັບວັນທີ 1–{d} ຂອງເດືອນກ່ອນ.",
+  "Daily figures are kept for this month and last month only": "ຂໍ້ມູນລາຍວັນມີສະເພາະເດືອນນີ້ ແລະ ເດືອນກ່ອນ",
+  "LAK / day": "ກີບ / ວັນ",
   '1 Urgent = offline or no sessions all week · 2 Fix = failed starts ≥30% or revenue down >50% · 3 Watch = failed starts 15–30%': '1 ດ່ວນ = ອອບລາຍ ຫຼື ບໍ່ມີການສາກທັງອາທິດ · 2 ແກ້ = ສາກບໍ່ຕິດ ≥30% ຫຼື ລາຍຮັບຫຼຸດ >50% · 3 ເຝົ້າລະວັງ = ສາກບໍ່ຕິດ 15–30%',
   'Charged vs failed (0 kWh)': 'ສາກສຳເລັດ ທຽບ ສາກບໍ່ຕິດ (0 kWh)',
   'Charged': 'ສາກສຳເລັດ',

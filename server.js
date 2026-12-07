@@ -1514,7 +1514,7 @@ route('POST', '/api/biz-report/ingest', async ({ req }) => {
   const week = str(body.week_start, 10);
   const tabs = body.tabs;
   if (!isYmd(week) || !tabs || typeof tabs !== 'object' || !Array.isArray(tabs.weekly_station) || !Array.isArray(tabs.chargers)) throw bad('Invalid request data');
-  const payload = JSON.stringify({ week_start: week, week_end_exclusive: str(body.week_end_exclusive, 10), generated_at: str(body.generated_at, 40), ocpp_status: str(body.ocpp_status, 200), tabs });
+  const payload = JSON.stringify({ week_start: week, week_end_exclusive: str(body.week_end_exclusive, 10), generated_at: str(body.generated_at, 40), ocpp_status: str(body.ocpp_status, 200), data_through: isYmd(body.data_through) ? body.data_through : '', tabs });
   db.prepare(`INSERT INTO biz_reports (week_start,payload,received_at) VALUES (?,?,?)
     ON CONFLICT(week_start) DO UPDATE SET payload=excluded.payload, received_at=excluded.received_at`).run(week, payload, localIso());
   return { ok: true, week_start: week, bytes: payload.length };
