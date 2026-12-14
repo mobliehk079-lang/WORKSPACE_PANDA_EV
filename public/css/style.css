@@ -1414,3 +1414,18 @@ body.pj-open { overflow: hidden; }
 .br-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 8px; vertical-align: 0; }
 .br-bar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: var(--hairline); margin-left: 8px; vertical-align: middle; overflow: hidden; }
 .br-bar i { display: block; height: 100%; border-radius: 3px; }
+
+/* FINANCE (daily finance report) */
+.fn-day { background: transparent; color: inherit; border: 0; font: inherit; font-weight: 600; padding: 4px 6px; max-width: 220px; }
+.fn-day option { color: #111; }
+.fn-range { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; padding: 10px 14px; }
+.fn-range input[type=date] { background: var(--glass-2); color: inherit; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 8px; padding: 4px 8px; font: inherit; }
+.fn-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.fn-stat { padding: 12px 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 4px; }
+.fn-stat small { color: var(--muted); font-size: .8rem; }
+.fn-stat b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.fn-wrap { overflow: auto; max-height: 70vh; }
+.fn-table { font-size: .82rem; }
+.fn-table td { white-space: nowrap; padding: 6px 10px; }
+.fn-table th { position: sticky; top: 0; background: var(--bg, #0b1020); z-index: 1; }
+.fn-table .num { text-align: right; font-variant-numeric: tabular-nums; }

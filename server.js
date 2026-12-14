@@ -12,7 +12,7 @@ import {
 import { seedBase } from './src/seed.js';
 import {
   HttpError, deny, isAdmin, isSuper, canSeeDept, canManageDept, canEditTask, canDeleteTask, permissions, visibleDeptIds, scopeDepts, inList,
-  canSeeTask, canSetMembers, taskScope, canMonitor, canManageStations,
+  canSeeTask, canSetMembers, taskScope, canMonitor, canManageStations, canSeeFinance,
   membersWithLoad, sortByAvailability, workloadFor, kpiFor, kpiSeries, weekStart,
 } from './src/logic.js';
 import { translate } from './src/i18n.js';
@@ -1525,6 +1525,45 @@ route('GET', '/api/biz-report', ({ query }) => {
   const row = want && isYmd(want) ? db.prepare('SELECT * FROM biz_reports WHERE week_start=?').get(want)
     : db.prepare('SELECT * FROM biz_reports ORDER BY week_start DESC LIMIT 1').get();
   return { weeks, report: row ? { ...JSON.parse(row.payload), received_at: row.received_at } : null };
+});
+
+// ======================================================================
+// FINANCE (daily finance report). The GKE job "panda-finance-report" POSTs yesterday's rows every day 05:10
+// (same Bearer token as REPORT). Rows hold customer names/phones/emails → finance department + managers only.
+// ======================================================================
+const FIN_TABS = ['sessions', 'payments', 'topups'];
+const requireFinance = (user) => { if (!canSeeFinance(user)) deny('Only the finance department and managers can see this report'); };
+route('POST', '/api/finance-report/ingest', async ({ req }) => {
+  const th = throttle(req, 'fin-ingest', 200);   // backfill sends one day per request
+  try { checkIngestToken(req); } catch (e) { th.fail(); throw e; }
+  th.ok();
+  const body = await readJson(req, 20_000_000);
+  const day = str(body.day, 10);
+  if (!isYmd(day) || FIN_TABS.some((k) => !Array.isArray(body[k]))) throw bad('Invalid request data');
+  const payload = JSON.stringify({ day, generated_at: str(body.generated_at, 40), sessions: body.sessions, payments: body.payments, topups: body.topups });
+  db.prepare(`INSERT INTO finance_reports (day,payload,n_sessions,n_payments,n_topups,received_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(day) DO UPDATE SET payload=excluded.payload, n_sessions=excluded.n_sessions, n_payments=excluded.n_payments,
+      n_topups=excluded.n_topups, received_at=excluded.received_at`)
+    .run(day, payload, body.sessions.length, body.payments.length, body.topups.length, localIso());
+  return { ok: true, day, sessions: body.sessions.length, payments: body.payments.length, topups: body.topups.length };
+}, { public: true });
+route('GET', '/api/finance-report', ({ user, query }) => {
+  requireFinance(user);
+  const days = db.prepare('SELECT day,n_sessions,n_payments,n_topups,received_at FROM finance_reports ORDER BY day DESC LIMIT 400').all();
+  const want = query.get('day');
+  const row = want && isYmd(want) ? db.prepare('SELECT * FROM finance_reports WHERE day=?').get(want)
+    : db.prepare('SELECT * FROM finance_reports ORDER BY day DESC LIMIT 1').get();
+  return { days, report: row ? { ...JSON.parse(row.payload), received_at: row.received_at } : null };
+});
+// Several days at once (export a month for the accounting system): max 62 days
+route('GET', '/api/finance-report/range', ({ user, query }) => {
+  requireFinance(user);
+  const from = query.get('from'), to = query.get('to');
+  if (!isYmd(from) || !isYmd(to) || from > to) throw bad('Invalid date range');
+  const rows = db.prepare('SELECT payload FROM finance_reports WHERE day BETWEEN ? AND ? ORDER BY day LIMIT 62').all(from, to);
+  const out = { from, to, days: [], sessions: [], payments: [], topups: [] };
+  for (const r of rows) { const p = JSON.parse(r.payload); out.days.push(p.day); for (const k of FIN_TABS) out[k].push(...p[k]); }
+  return out;
 });
 
 /** Same-origin check for the WebSocket handshake (browsers always send Origin there) */

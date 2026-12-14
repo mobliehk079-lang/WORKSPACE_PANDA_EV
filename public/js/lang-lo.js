@@ -1,5 +1,26 @@
 // ພາສາລາວ — English key → Lao text
 export const LO = {
+  // FINANCE (daily finance report)
+  "Daily finance report · charging sessions, bank payments and app top-ups": "ລາຍງານການເງິນປະຈຳວັນ · ການສາກ, ການຈ່າຍຜ່ານທະນາຄານ ແລະ ການເຕີມເງິນໃນແອັບ",
+  "Bank payments": "ການຈ່າຍຜ່ານທະນາຄານ",
+  "App top-ups": "ເຕີມເງິນໃນແອັບ",
+  "Previous day": "ມື້ກ່ອນ",
+  "Next day": "ມື້ຖັດໄປ",
+  "Day": "ມື້",
+  "CSV · all 3": "CSV · ທັງ 3",
+  "Export several days": "ດາວໂຫຼດຫຼາຍມື້",
+  "From": "ແຕ່",
+  "To": "ຫາ",
+  "Up to 62 days": "ສູງສຸດ 62 ມື້",
+  "No finance report yet. It arrives every day at 05:10 for the day before.": "ຍັງບໍ່ມີລາຍງານການເງິນ. ລາຍງານຂອງມື້ວານຈະມາທຸກມື້ເວລາ 05:10.",
+  "No rows on this day": "ມື້ນີ້ບໍ່ມີລາຍການ",
+  "Energy cost (LAK)": "ຄ່າໄຟ (ກີບ)",
+  "Total (LAK)": "ລວມ (ກີບ)",
+  "Payments": "ການຈ່າຍ",
+  "Top-ups": "ການເຕີມເງິນ",
+  "Please choose a valid date range": "ກະລຸນາເລືອກຊ່ວງວັນທີໃຫ້ຖືກຕ້ອງ",
+  "Exported {n} days": "ດາວໂຫຼດແລ້ວ {n} ມື້",
+  "missing": "ຂາດ",
   // REPORT (business report)
   "Revenue, customers and energy per month": "ລາຍຮັບ, ລູກຄ້າ ແລະ ພະລັງງານ ລາຍເດືອນ",
   "No monthly data yet. It arrives with the next daily update at 05:00.": "ຍັງບໍ່ມີຂໍ້ມູນລາຍເດືອນ. ຈະມາພ້ອມການອັບເດດປະຈຳວັນເວລາ 05:00.",

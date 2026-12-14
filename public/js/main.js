@@ -16,6 +16,7 @@ import { renderReview, setBadge as setReviewBadge } from './views/review.js';
 import { renderReport } from './views/report.js';
 import { renderMonitor } from './views/monitor.js';
 import { renderBizReport } from './views/bizreport.js';
+import { renderFinance } from './views/finance.js';
 import { renderBoards } from './views/board.js';
 import { renderGame } from './views/game.js';
 import { uiClick, isClickOn, setClickOn } from './sound.js';
@@ -149,6 +150,7 @@ function navHtml() {
     <nav class="nav">
       ${link('#/dashboard', 'dashboard', t('Dashboard'))}
       ${link('#/bizreport', 'trend', 'REPORT')}
+      ${p.finance ? link('#/finance', 'wallet', 'FINANCE') : ''}
       ${link('#/mine', 'user', t('My work'))}
       ${link('#/tasks', 'kanban', p.seeAllDepts ? t('All plans') : t('Tasks'))}
       ${link('#/calendar', 'calendar', t('Calendar'))}
@@ -479,6 +481,7 @@ const ROUTES = [
   [/^#\/report$/, renderReport],
   [/^#\/monitor$/, renderMonitor],
   [/^#\/bizreport$/, renderBizReport],
+  [/^#\/finance$/, renderFinance],
   [/^#\/boards(?:\/(\d+))?$/, renderBoards],
   [/^#\/users$/, renderUsers],
   [/^#\/game(?:\/(kaeng|tienlen|jump))?$/, renderGame],

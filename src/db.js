@@ -190,6 +190,16 @@ CREATE TABLE IF NOT EXISTS biz_reports (
   payload TEXT NOT NULL,
   received_at TEXT NOT NULL
 );
+-- FINANCE: daily finance report pushed by the GKE job (charging sessions, bank payments, app top-ups of one day).
+-- Holds customer names/phones/emails → only the finance department and managers can read it.
+CREATE TABLE IF NOT EXISTS finance_reports (
+  day TEXT PRIMARY KEY,
+  payload TEXT NOT NULL,
+  n_sessions INTEGER NOT NULL DEFAULT 0,
+  n_payments INTEGER NOT NULL DEFAULT 0,
+  n_topups INTEGER NOT NULL DEFAULT 0,
+  received_at TEXT NOT NULL
+);
 `;
 
 // ---------- Departments (code is the stable key; new ones are added to existing databases on start) ----------
