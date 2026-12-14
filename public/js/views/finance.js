@@ -59,6 +59,12 @@ function financeWorkbook(data, from, to) {
   const stations = by(data.sessions, 'station', (a = { sessions: 0, kwh: 0, energy_cost: 0, parking_fee: 0, unplug_fee: 0, overstay_fee: 0, vat: 0, total_amount: 0 }, r) => {
     a.sessions++; for (const k of ['kwh', 'energy_cost', 'parking_fee', 'unplug_fee', 'overstay_fee', 'vat', 'total_amount']) a[k] += num(r[k]); return a; })
     .map(([station, a]) => ({ station, ...a, kwh: Math.round(a.kwh * 1000) / 1000 })).sort((a, b) => b.total_amount - a.total_amount);
+  const pivot = days.map((d) => {
+    const row = { day: d, all: 0 };
+    for (const x of stations) row[x.station] = 0;
+    for (const r of data.sessions) if ((r.started || '').startsWith(d)) { const k = r.station || '—'; row[k] = (row[k] || 0) + num(r.total_amount); row.all += num(r.total_amount); }
+    return row;
+  });
   const providers = by(data.payments, 'provider', (a = { n: 0, lak: 0 }, r) => { a.n++; a.lak += num(r.lak); return a; }).map(([provider, a]) => ({ provider, ...a }));
   const period = from === to ? from : `${from} → ${to}`;
   const pre = (title) => [[[`Panda EV — ${title}`, 7]], [['ໄລຍະ / Period', 8], period], [['ສ້າງເມື່ອ / Generated', 8], new Date().toLocaleString('en-GB')],
@@ -75,7 +81,12 @@ function financeWorkbook(data, from, to) {
       m('parking_fee', 'ຄ່າຈອດ / Parking'), m('unplug_fee', 'ຄ່າຖອດສາຍ / Unplug'), m('overstay_fee', 'ຄ່າຈອດເກີນ / Overstay'), m('vat', 'VAT'), m('total_amount', 'ລວມ / Total') ] },
     { name: 'ທະນາຄານແຍກປະເພດ (By bank)', pre: pre('Bank payments by provider'), total: true, rows: providers, cols: [
       { key: 'provider', title: 'ທະນາຄານ / Provider', type: 'text', width: 18 }, m('n', 'ລາຍການ / Count', 'int'), m('lak', 'ກີບ / LAK') ] },
-    { name: 'ການສາກ (Sessions)', total: true, rows: data.sessions, cols: colsOf(TABS.sessions) },
+    { name: 'ລາຍວັນແຍກສະຖານີ (Day×Station)', pre: pre('Charging total (LAK) per day and station'), total: true, rows: pivot, cols: [
+      { key: 'day', title: 'ວັນທີ / Day', type: 'text', width: 12 }, ...stations.map((x) => m(x.station, x.station)), m('all', 'ລວມ / Total') ] },
+    ...stations.map((x) => ({ name: `ສາກ ${x.station}`, total: true, totalLabel: `TOTAL ${x.station}`,
+      pre: [[[`Panda EV — ${x.station}`, 7]], [['ໄລຍະ / Period', 8], period], [['ການສາກ / Sessions', 8], [x.sessions, null, 'int']], [['ລວມ / Total LAK', 8], [x.total_amount, null, 'money']]],
+      rows: data.sessions.filter((r) => (r.station || '—') === x.station), cols: colsOf(TABS.sessions) })),
+    { name: 'ການສາກ ທຸກສະຖານີ (All)', total: true, rows: data.sessions, cols: colsOf(TABS.sessions) },
     { name: 'ທະນາຄານ (Payment Bank)', total: true, rows: data.payments, cols: colsOf(TABS.payments) },
     { name: 'ເຕີມເງິນ (Topup App)', total: true, rows: data.topups, cols: colsOf(TABS.topups) },
   ]);
@@ -100,7 +111,7 @@ function download(name, text) {
 
 export async function renderFinance(page) {
   setTitle('FINANCE', t('Daily finance report · charging sessions, bank payments and app top-ups'));
-  const st = { tab: 'sessions', day: null, days: [], report: null };
+  const st = { tab: 'sessions', day: null, days: [], report: null, station: '' };
   page.innerHTML = `<div class="toolbar no-print">
       <div class="seg" id="fn-tab">${Object.entries(TABS).map(([k, v], i) => `<button class="${i ? '' : 'active'}" data-v="${k}">${icon(v.icon)}${t(v.label)}</button>`).join('')}</div>
       <div class="rp-week glass"><button class="btn btn-icon btn-ghost" id="fn-prev" aria-label="${t('Previous day')}">${icon('left')}</button>
@@ -120,12 +131,19 @@ export async function renderFinance(page) {
   function draw() {
     const r = st.report; const T = TABS[st.tab];
     if (!r) { body.innerHTML = `<div class="glass card">${emptyState(t('No finance report yet. It arrives every day at 05:10 for the day before.'), 'wallet')}</div>`; return; }
-    const rows = r[st.tab] || [];
+    const all = r[st.tab] || [];
+    const stations = st.tab === 'sessions' ? [...new Set(all.map((x) => x.station || '—'))].sort() : [];
+    if (st.station && !stations.includes(st.station)) st.station = '';
+    const rows = st.station ? all.filter((x) => (x.station || '—') === st.station) : all;
+    const chips = stations.length ? `<div class="fn-chips">${['', ...stations].map((x) => {
+      const n = x ? all.filter((y) => (y.station || '—') === x).length : all.length;
+      return `<button class="chip ${x === st.station ? 'active' : ''}" data-st="${esc(x)}">${x ? esc(x) : t('All stations')} <small>${n}</small></button>`; }).join('')}</div>` : '';
     $('#fn-upd', page).textContent = r.generated_at ? `${t('Updated')} ${new Date(r.generated_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}` : '';
-    body.innerHTML = `<div class="fn-stats">${T.stats(rows).map(([k, v]) => `<div class="glass fn-stat"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    body.innerHTML = `${chips}<div class="fn-stats">${T.stats(rows).map(([k, v]) => `<div class="glass fn-stat"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       <div class="glass card mt"><div class="table-wrap fn-wrap">${rows.length ? `<table class="rank-table fn-table"><thead><tr>${T.cols.map((c) => `<th class="${T.num.includes(c) ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((x) => `<tr>${T.cols.map((c) => `<td class="${T.num.includes(c) ? 'num' : ''}">${esc(T.num.includes(c) ? n0(x[c]) : x[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : emptyState(t('No rows on this day'), T.icon)}</div></div>`;
+    body.querySelectorAll('.fn-chips .chip').forEach((b) => b.addEventListener('click', () => { st.station = b.dataset.st; draw(); }));
   }
 
   async function load() {
@@ -146,7 +164,8 @@ export async function renderFinance(page) {
   $('#fn-next', page).addEventListener('click', () => { const i = st.days.indexOf(st.day); if (i > 0) { st.day = st.days[i - 1]; load(); } });
   $('#fn-csv', page).addEventListener('click', () => {
     if (!st.report) return; const T = TABS[st.tab];
-    download(`panda-${T.file}-${st.day}.csv`, toCsv(T.cols, st.report[st.tab] || []));
+    const rows = (st.report[st.tab] || []).filter((x) => st.tab !== 'sessions' || !st.station || (x.station || '—') === st.station);
+    download(`panda-${T.file}-${st.day}${st.tab === 'sessions' && st.station ? '-' + st.station : ''}.csv`, toCsv(T.cols, rows));
   });
   $('#fn-xlsx', page).addEventListener('click', () => {
     if (!st.report) return;

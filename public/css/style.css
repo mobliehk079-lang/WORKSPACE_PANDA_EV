@@ -1429,3 +1429,7 @@ body.pj-open { overflow: hidden; }
 .fn-table td { white-space: nowrap; padding: 6px 10px; }
 .fn-table th { position: sticky; top: 0; background: var(--bg, #0b1020); z-index: 1; }
 .fn-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.fn-chips .chip { cursor: pointer; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--glass-2); padding: 6px 12px; border-radius: 999px; font: inherit; color: inherit; }
+.fn-chips .chip.active { background: var(--accent-grad); color: #fff; border-color: transparent; }
+.fn-chips .chip small { opacity: .75; margin-left: 4px; }
