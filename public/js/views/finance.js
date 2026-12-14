@@ -1,7 +1,8 @@
 // FINANCE: daily finance report for the accounting team — charging sessions, bank payments and app top-ups of one day.
 // Pushed every day 05:10 by the GKE job "panda-finance-report" (POST /api/finance-report/ingest), for yesterday.
 // Holds customer names/phones/emails: the server only serves it to the finance department and managers.
-import { api, esc, $, $$, icon, setTitle, emptyState, t, segmented, toast, addDays, today } from '../utils.js';
+import { api, esc, $, icon, setTitle, emptyState, t, segmented, toast, addDays, today } from '../utils.js';
+import { workbook } from '../xlsx.js';
 
 const n0 = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 3 }));
 const sum = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
@@ -33,6 +34,58 @@ const TABS = {
   },
 };
 
+// Excel column types (text keeps phone numbers and ids as typed; sum → TOTAL row)
+const TYPES = {
+  started: 'datetime', ended: 'datetime', time: 'datetime', dur_min: 'int', kwh: 'kwh', vat_pct: 'pct',
+  energy_cost: 'money', parking_fee: 'money', unplug_fee: 'money', overstay_fee: 'money', vat: 'money', total_amount: 'money',
+  wallet_balance: 'money', lak: 'money', balance_after: 'money',
+};
+const SUM = new Set(['kwh', 'energy_cost', 'parking_fee', 'unplug_fee', 'overstay_fee', 'vat', 'total_amount', 'lak']);
+const WIDTH = { session_id: 11, station: 16, charger: 24, phone: 14, payer_phone: 14, name: 24, payer_name: 24, email: 26, gateway_id: 38, tx_id: 38, link_key: 38, external_ref: 26, bank_ref: 22, bank_ticket: 22, status: 12, provider: 10 };
+const colsOf = (T) => T.cols.map((k) => ({ key: k, title: k, type: TYPES[k] || 'text', sum: SUM.has(k), width: WIDTH[k] }));
+const num = (v) => Number(v) || 0;
+
+/** One .xlsx: summary per day, by station, bank by provider, then the 3 detail tables (same columns as the SQL) */
+function financeWorkbook(data, from, to) {
+  const days = [...new Set([...data.sessions.map((r) => (r.started || '').slice(0, 10)), ...data.payments.map((r) => (r.time || '').slice(0, 10)), ...data.topups.map((r) => (r.time || '').slice(0, 10)), ...(data.days || [])])].filter(Boolean).sort();
+  const perDay = days.map((d) => {
+    const s = data.sessions.filter((r) => (r.started || '').startsWith(d)), p = data.payments.filter((r) => (r.time || '').startsWith(d)), u = data.topups.filter((r) => (r.time || '').startsWith(d));
+    const sm = (rows, k) => rows.reduce((a, r) => a + num(r[k]), 0);
+    return { day: d, sessions: s.length, kwh: Math.round(sm(s, 'kwh') * 1000) / 1000, energy_cost: sm(s, 'energy_cost'), parking_fee: sm(s, 'parking_fee'), unplug_fee: sm(s, 'unplug_fee'),
+      overstay_fee: sm(s, 'overstay_fee'), vat: sm(s, 'vat'), total_amount: sm(s, 'total_amount'), bank_n: p.length, bank_lak: sm(p, 'lak'), topup_n: u.length, topup_lak: sm(u, 'lak'),
+      diff: sm(u, 'lak') - sm(p, 'lak') };
+  });
+  const by = (rows, key, f) => { const m = new Map(); for (const r of rows) { const k = r[key] || '—'; m.set(k, f(m.get(k), r)); } return [...m.entries()]; };
+  const stations = by(data.sessions, 'station', (a = { sessions: 0, kwh: 0, energy_cost: 0, parking_fee: 0, unplug_fee: 0, overstay_fee: 0, vat: 0, total_amount: 0 }, r) => {
+    a.sessions++; for (const k of ['kwh', 'energy_cost', 'parking_fee', 'unplug_fee', 'overstay_fee', 'vat', 'total_amount']) a[k] += num(r[k]); return a; })
+    .map(([station, a]) => ({ station, ...a, kwh: Math.round(a.kwh * 1000) / 1000 })).sort((a, b) => b.total_amount - a.total_amount);
+  const providers = by(data.payments, 'provider', (a = { n: 0, lak: 0 }, r) => { a.n++; a.lak += num(r.lak); return a; }).map(([provider, a]) => ({ provider, ...a }));
+  const period = from === to ? from : `${from} → ${to}`;
+  const pre = (title) => [[[`Panda EV — ${title}`, 7]], [['ໄລຍະ / Period', 8], period], [['ສ້າງເມື່ອ / Generated', 8], new Date().toLocaleString('en-GB')],
+    [['ວັນ = ເວລາລາວ (Asia/Vientiane). ການສາກ: COMPLETED, kWh < 100. ທະນາຄານ: COMPLETED, ບໍ່ແມ່ນ TEST, ≥ 50,000. ເຕີມເງິນ: TOPUP COMPLETED.', 12]]];
+  const m = (key, title, type = 'money', sum = true) => ({ key, title, type, sum });
+  return workbook([
+    { name: 'ສະຫຼຸບລາຍວັນ (Summary)', pre: pre('Finance summary per day'), total: true, rows: perDay, cols: [
+      { key: 'day', title: 'ວັນທີ / Day', type: 'text', width: 12 }, m('sessions', 'ການສາກ / Sessions', 'int'), m('kwh', 'kWh', 'kwh'),
+      m('energy_cost', 'ຄ່າໄຟ / Energy'), m('parking_fee', 'ຄ່າຈອດ / Parking'), m('unplug_fee', 'ຄ່າຖອດສາຍ / Unplug'), m('overstay_fee', 'ຄ່າຈອດເກີນ / Overstay'),
+      m('vat', 'VAT'), m('total_amount', 'ລວມການສາກ / Charging total'), m('bank_n', 'ທະນາຄານ (ລາຍການ) / Bank count', 'int'), m('bank_lak', 'ທະນາຄານ (ກີບ) / Bank LAK'),
+      m('topup_n', 'ເຕີມເງິນ (ລາຍການ) / Top-up count', 'int'), m('topup_lak', 'ເຕີມເງິນ (ກີບ) / Top-up LAK'), m('diff', 'ເຕີມເງິນ − ທະນາຄານ / Difference') ] },
+    { name: 'ແຍກສະຖານີ (By station)', pre: pre('Charging by station'), total: true, rows: stations, cols: [
+      { key: 'station', title: 'ສະຖານີ / Station', type: 'text', width: 20 }, m('sessions', 'ການສາກ / Sessions', 'int'), m('kwh', 'kWh', 'kwh'), m('energy_cost', 'ຄ່າໄຟ / Energy'),
+      m('parking_fee', 'ຄ່າຈອດ / Parking'), m('unplug_fee', 'ຄ່າຖອດສາຍ / Unplug'), m('overstay_fee', 'ຄ່າຈອດເກີນ / Overstay'), m('vat', 'VAT'), m('total_amount', 'ລວມ / Total') ] },
+    { name: 'ທະນາຄານແຍກປະເພດ (By bank)', pre: pre('Bank payments by provider'), total: true, rows: providers, cols: [
+      { key: 'provider', title: 'ທະນາຄານ / Provider', type: 'text', width: 18 }, m('n', 'ລາຍການ / Count', 'int'), m('lak', 'ກີບ / LAK') ] },
+    { name: 'ການສາກ (Sessions)', total: true, rows: data.sessions, cols: colsOf(TABS.sessions) },
+    { name: 'ທະນາຄານ (Payment Bank)', total: true, rows: data.payments, cols: colsOf(TABS.payments) },
+    { name: 'ເຕີມເງິນ (Topup App)', total: true, rows: data.topups, cols: colsOf(TABS.topups) },
+  ]);
+}
+function saveBlob(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 /** CSV that Excel opens with Lao text intact (UTF-8 BOM), one row per record */
 function toCsv(cols, rows) {
   const cell = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -54,12 +107,12 @@ export async function renderFinance(page) {
         <select id="fn-day" class="fn-day" aria-label="${t('Day')}"></select>
         <button class="btn btn-icon btn-ghost" id="fn-next" aria-label="${t('Next day')}">${icon('right')}</button></div>
       <div class="spacer"></div><span class="muted br-upd" id="fn-upd"></span>
+      <button class="btn btn-primary" id="fn-xlsx">${icon('download')}<span class="hide-sm">Excel</span></button>
       <button class="btn" id="fn-csv">${icon('download')}<span class="hide-sm">CSV</span></button>
-      <button class="btn" id="fn-csv3">${icon('download')}<span class="hide-sm">${t('CSV · all 3')}</span></button>
     </div>
     <div class="glass card fn-range no-print">${icon('calendar')}<b>${t('Export several days')}</b>
       <label>${t('From')} <input type="date" id="fn-from"></label><label>${t('To')} <input type="date" id="fn-to"></label>
-      <button class="btn btn-sm" id="fn-range">${icon('download')}${t('CSV · all 3')}</button><span class="muted">${t('Up to 62 days')}</span></div>
+      <button class="btn btn-sm btn-primary" id="fn-range">${icon('download')}Excel</button><button class="btn btn-sm" id="fn-range-csv">${icon('download')}${t('CSV · all 3')}</button><span class="muted">${t('Up to 62 days')}</span></div>
     <div id="fn-body"><div class="stats">${'<div class="skeleton"></div>'.repeat(4)}</div></div>`;
   const body = $('#fn-body', page);
   const sel = $('#fn-day', page);
@@ -95,20 +148,23 @@ export async function renderFinance(page) {
     if (!st.report) return; const T = TABS[st.tab];
     download(`panda-${T.file}-${st.day}.csv`, toCsv(T.cols, st.report[st.tab] || []));
   });
-  $('#fn-csv3', page).addEventListener('click', () => {
+  $('#fn-xlsx', page).addEventListener('click', () => {
     if (!st.report) return;
-    for (const [k, T] of Object.entries(TABS)) download(`panda-${T.file}-${st.day}.csv`, toCsv(T.cols, st.report[k] || []));
+    saveBlob(`panda-finance-${st.day}.xlsx`, financeWorkbook({ ...st.report, days: [st.day] }, st.day, st.day));
   });
-  $('#fn-range', page).addEventListener('click', async () => {
+  const range = async (kind) => {
     const from = $('#fn-from', page).value, to = $('#fn-to', page).value;
     if (!from || !to || from > to) return toast(t('Please choose a valid date range'), 'err');
     if (addDays(from, 61) < to) return toast(t('Up to 62 days'), 'err');
     const r = await api(`/api/finance-report/range?from=${from}&to=${to}`);
     if (!r.days.length) return toast(t('No rows on this day'), 'info');
-    for (const [k, T] of Object.entries(TABS)) download(`panda-${T.file}-${from}_${to}.csv`, toCsv(T.cols, r[k] || []));
+    if (kind === 'xlsx') saveBlob(`panda-finance-${from}_${to}.xlsx`, financeWorkbook(r, from, to));
+    else for (const [k, T] of Object.entries(TABS)) download(`panda-${T.file}-${from}_${to}.csv`, toCsv(T.cols, r[k] || []));
     const missing = [];
     for (let d = from; d <= to && d < today(); d = addDays(d, 1)) if (!r.days.includes(d)) missing.push(d);
     toast(`${t('Exported {n} days', { n: r.days.length })}${missing.length ? ` · ${t('missing')}: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}` : ''}`, missing.length ? 'info' : 'ok');
-  });
+  };
+  $('#fn-range', page).addEventListener('click', () => range('xlsx'));
+  $('#fn-range-csv', page).addEventListener('click', () => range('csv'));
   await load();
 }
